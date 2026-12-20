@@ -2,6 +2,9 @@ name: 3 Hour Weather Sync Automation
 on:
   workflow_dispatch: # cron-job.org triggers this
 
+permissions:
+  contents: write
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
@@ -24,3 +27,9 @@ jobs:
         echo '${{ secrets.GCP_KEY }}' > service_account.json
     - name: Execute Weather Sync Script
       run: python "3 hourly_data fetch_production.py"
+    - name: Commit JSON data
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git add data
+        git diff --staged --quiet || (git commit -m "Update SYNOP JSON data" && git pull --rebase origin main && git push)

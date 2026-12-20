@@ -194,6 +194,11 @@ def run_sync():
             print(f"   -> {s_name}: Data processed.")
 
     if all_data_frames:
+        try:
+            from json_export import export_frames
+            export_frames(all_data_frames)
+        except Exception as e:
+            print(f"   [!] JSON export failed: {e}")
         update_google_sheets(all_data_frames)
         print(f"\nSUCCESS: All stations synced to Google Sheets.")
     else:
