@@ -1,6 +1,7 @@
 import requests
 import pandas as pd
 import os
+import json
 import gspread
 from io import StringIO
 # Added 'timezone' explicitly to handle reliable UTC lookups
@@ -9,6 +10,8 @@ from oauth2client.service_account import ServiceAccountCredentials
 
 # --- CONFIGURATION ---
 JSON_FILE = "service_account.json"
+# Month -> spreadsheet ID list read by the website, so it finds each new monthly sheet by itself
+SHEETS_INDEX_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "sheets_index.json")
 STATIONS = {
     "42647": "Ahmedabad",
     "42654": "Gandhinagar",
@@ -138,6 +141,23 @@ def process_rainfall(df):
     # Flip back to newest first for display
     return pd.DataFrame(processed).sort_values('Timestamp_UTC', ascending=False)
 
+def update_sheets_index(month_key, sheet_id):
+    """Record this month's spreadsheet ID in data/sheets_index.json (committed by the workflow)."""
+    try:
+        with open(SHEETS_INDEX_FILE) as f:
+            index = json.load(f)
+    except (FileNotFoundError, ValueError):
+        index = {}
+    sheets = index.setdefault("sheets", {})
+    if sheets.get(month_key) == sheet_id:
+        return
+    sheets[month_key] = sheet_id
+    os.makedirs(os.path.dirname(SHEETS_INDEX_FILE), exist_ok=True)
+    with open(SHEETS_INDEX_FILE, "w") as f:
+        json.dump(index, f, indent=2, sort_keys=True)
+        f.write("\n")
+    print(f"   -> Sheets index: {month_key} = {sheet_id}")
+
 def update_google_sheets(all_data_frames):
     current_month_year = datetime.now().strftime("%B_%Y") 
     target_sheet_name = f"Synops_{current_month_year}"
@@ -153,6 +173,11 @@ def update_google_sheets(all_data_frames):
     except gspread.exceptions.SpreadsheetNotFound:
         print(f"   [!] Error: Spreadsheet '{target_sheet_name}' not found.")
         return
+
+    try:
+        update_sheets_index(datetime.now().strftime("%Y-%m"), sh.id)
+    except Exception as e:
+        print(f"   [!] Sheets index update failed: {e}")
 
     for station_name, df_new in all_data_frames.items():
         tab_name = station_name[:31]
