@@ -280,7 +280,8 @@ def main():
                 print(f"   {name} {year}: Ogimet kept failing; will retry next run")
                 open(MORE_FLAG, "w").close()
                 continue
-            entry = {"rows": int(len(raw)), "complete": year < this_year,
+            # The current year counts as done once fetched; the live 3-hourly job keeps it up to date
+            entry = {"rows": int(len(raw)), "complete": True,
                      "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")}
             if raw.empty:
                 print(f"   {name} {year}: no reports")
