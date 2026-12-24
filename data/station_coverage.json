@@ -1,10 +1,10 @@
 {
- "generated": "2026-12-24T17:20Z",
+ "generated": "2026-12-24T18:46Z",
  "stations": {
   "Ahmedabad": {
    "first_year": 2000,
    "id": "42647",
-   "last_year": 2025,
+   "last_year": 2026,
    "years": {
     "2000": {
      "reports": 56
@@ -85,8 +85,7 @@
      "reports": 60
     },
     "2026": {
-     "note": "Status: 403 Forbidden",
-     "reports": 0
+     "reports": 60
     }
    }
   },
@@ -95,18 +94,6 @@
    "id": "42834",
    "last_year": 2026,
    "years": {
-    "2013": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
-    "2014": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
-    "2015": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
     "2016": {
      "reports": 15
     },
@@ -147,16 +134,22 @@
    "id": "42838",
    "last_year": 2026,
    "years": {
+    "2000": {
+     "reports": 0
+    },
+    "2005": {
+     "reports": 0
+    },
+    "2010": {
+     "reports": 0
+    },
     "2013": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
      "reports": 0
     },
     "2014": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
      "reports": 0
     },
     "2015": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2016": {
@@ -287,18 +280,6 @@
    "id": "42916",
    "last_year": 2026,
    "years": {
-    "2018": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2019": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
-    "2020": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
     "2021": {
      "reports": 14
     },
@@ -324,16 +305,22 @@
    "id": "42539",
    "last_year": 2026,
    "years": {
+    "2000": {
+     "reports": 0
+    },
+    "2005": {
+     "reports": 0
+    },
+    "2010": {
+     "reports": 0
+    },
     "2013": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2014": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
      "reports": 0
     },
     "2015": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
      "reports": 0
     },
     "2016": {
@@ -376,18 +363,6 @@
    "id": "42914",
    "last_year": 2026,
    "years": {
-    "2013": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2014": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
-    "2015": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
     "2016": {
      "reports": 17
     },
@@ -428,18 +403,6 @@
    "id": "42731",
    "last_year": 2026,
    "years": {
-    "2013": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2014": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2015": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
     "2016": {
      "reports": 59
     },
@@ -480,16 +443,22 @@
    "id": "42654",
    "last_year": 2026,
    "years": {
+    "2000": {
+     "reports": 0
+    },
+    "2005": {
+     "reports": 0
+    },
+    "2010": {
+     "reports": 0
+    },
     "2013": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2014": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2015": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2016": {
@@ -532,18 +501,6 @@
    "id": "42832",
    "last_year": 2026,
    "years": {
-    "2017": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2018": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2019": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
     "2020": {
      "reports": 17
     },
@@ -572,18 +529,6 @@
    "id": "42837",
    "last_year": 2026,
    "years": {
-    "2013": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
-    "2014": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
-    "2015": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
     "2016": {
      "reports": 17
     },
@@ -625,15 +570,12 @@
    "last_year": 2026,
    "years": {
     "2013": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
      "reports": 0
     },
     "2014": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2015": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2016": {
@@ -676,18 +618,6 @@
    "id": "42639",
    "last_year": 2026,
    "years": {
-    "2013": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2014": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
-    "2015": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
     "2016": {
      "reports": 17
     },
@@ -728,18 +658,6 @@
    "id": "42730",
    "last_year": 2026,
    "years": {
-    "2013": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2014": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2015": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
     "2016": {
      "reports": 57
     },
@@ -780,18 +698,6 @@
    "id": "42830",
    "last_year": 2026,
    "years": {
-    "2013": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2014": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
-    "2015": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
     "2016": {
      "reports": 60
     },
@@ -1008,18 +914,6 @@
    "id": "42740",
    "last_year": 2026,
    "years": {
-    "2013": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2014": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2015": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
     "2016": {
      "reports": 17
     },
@@ -1060,16 +954,22 @@
    "id": "42748",
    "last_year": 2026,
    "years": {
+    "2000": {
+     "reports": 0
+    },
+    "2005": {
+     "reports": 0
+    },
+    "2010": {
+     "reports": 0
+    },
     "2013": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2014": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2015": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
      "reports": 0
     },
     "2016": {
@@ -1112,18 +1012,6 @@
    "id": "42744",
    "last_year": 2026,
    "years": {
-    "2013": {
-     "note": ">&#169; Copyright G. Ballester Valor 2005-2026</font></DIV>. <!-- fin de barra inferior --> </TD> </TR> </table> <!-- fin del epilogo--> <script src=\"/ogimet_ui.js?v=8\" defer></script> </BODY> </HTML>",
-     "reports": 0
-    },
-    "2014": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
-    "2015": {
-     "note": "barra izquierda --> </TD> <TD class=\"zona_contenido\" valign=\"top\"> <!--nucleo, fin del prologo --> gsynres: Limit for old data queries exceeded. Permitted a query per 20 seconds per IP </BODY> </HTML>",
-     "reports": 0
-    },
     "2016": {
      "reports": 16
     },
