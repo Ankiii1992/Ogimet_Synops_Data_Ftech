@@ -17,5 +17,7 @@
 {"id":"42914","name":"Diu","file":"Diu","lat":20.71,"lon":70.92},
 {"id":"42740","name":"Surendranagar","file":"Surendranagar","lat":22.72,"lon":71.65},
 {"id":"42744","name":"Vallabh Vidyanagar","file":"Vallabh_Vidyanagar","lat":22.55,"lon":72.92},
-{"id":"42837","name":"Mahuva","file":"Mahuva","lat":21.08,"lon":71.77}
+{"id":"42837","name":"Mahuva","file":"Mahuva","lat":21.08,"lon":71.77},
+{"id":"42832","name":"Keshod","file":"Keshod","lat":21.32,"lon":70.27},
+{"id":"42916","name":"Daman","file":"Daman","lat":20.43,"lon":72.84}
 ]

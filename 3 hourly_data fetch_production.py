@@ -31,7 +31,9 @@ STATIONS = {
     "42914": "Diu",
     "42740": "Surendranagar",
     "42744": "Vallabh Vidyanagar",
-    "42837": "Mahuva"
+    "42837": "Mahuva",
+    "42832": "Keshod",
+    "42916": "Daman"
 }
 
 def get_station_data(station_id, station_name):
