@@ -29,6 +29,7 @@ EMPTY_STOP = 3            # stop walking back after this many empty years in a r
 DELAY = (12, 18)          # seconds between Ogimet requests
 MAX_RUNTIME = 5.5 * 3600  # stop before the 6 h job limit
 SAMPLES = [(1, 15), (7, 15)]  # (month, day) of the sample week; 2nd only if 1st is empty
+SPOT_YEARS = [2010, 2005, 2000]  # extra checks for stations that seem to start late
 
 spec = importlib.util.spec_from_file_location("prod", os.path.join(HERE, "3 hourly_data fetch_production.py"))
 prod = importlib.util.module_from_spec(spec)
@@ -75,8 +76,11 @@ def sample(station_id, year, month, day):
             if df is not None:
                 return len(df), None
             text = " ".join(r.text.split())
-            # A normal 'no data' page still has the site layout; keep a hint so odd replies can be checked
-            return 0, text[-200:]
+            # Ogimet sends "Status: 403 Forbidden" (with HTTP 200) when it is limiting us, and some
+            # replies stop half-way. Only a complete page (it ends with the copyright footer) means "no data".
+            if "Forbidden" in text or "Copyright" not in text[-400:]:
+                raise RuntimeError("Ogimet sent a 'try later' or incomplete page")
+            return 0, None
         except Exception as e:
             wait = 120 * (attempt + 1)
             print(f"      ! {e}; waiting {wait}s")
@@ -84,9 +88,29 @@ def sample(station_id, year, month, day):
     return None, "failed after 3 attempts"
 
 
+def check_year(sid, st, year):
+    """Sample one year; returns the stored entry, or None if Ogimet kept failing."""
+    total = 0
+    for month, day in SAMPLES:
+        n, _ = sample(sid, year, month, day)
+        time.sleep(random.uniform(*DELAY))
+        if n is None:
+            return None
+        total += n
+        if n > 0:
+            break
+    st["years"][str(year)] = {"reports": total}
+    print(f"   {year}: {total} reports in sample week")
+    return st["years"][str(year)]
+
+
 def main():
     cov = load()
     this_year = datetime.now(timezone.utc).year
+    # Earlier runs could store "0 reports" for replies that were really "try later" or cut off:
+    # ask again for every empty year, keep the years that returned reports.
+    for st in cov["stations"].values():
+        st["years"] = {y: v for y, v in st["years"].items() if v.get("reports", 0) > 0}
     for sid, name in STATIONS.items():
         st = cov["stations"].setdefault(name, {"id": sid, "years": {}})
         empty_run = 0
@@ -98,29 +122,22 @@ def main():
                 return 2
             done = st["years"].get(str(year))
             if done is None:
-                total, note = 0, None
-                for month, day in SAMPLES:
-                    n, note = sample(sid, year, month, day)
-                    time.sleep(random.uniform(*DELAY))
-                    if n is None:
-                        total = None
-                        break
-                    total += n
-                    if n > 0:
-                        break
-                if total is None:  # Ogimet kept failing: leave this year for the next run
+                done = check_year(sid, st, year)
+                if done is None:  # Ogimet kept failing: leave this year for the next run
                     print(f"   {year}: failed, will retry next run")
                     save(cov)
                     continue
-                done = {"reports": total}
-                if total == 0 and note:
-                    done["note"] = note
-                st["years"][str(year)] = done
-                print(f"   {year}: {total} reports in sample week")
                 save(cov)
             empty_run = empty_run + 1 if done.get("reports", 0) == 0 else 0
             if empty_run >= EMPTY_STOP:
                 break
+        # Spot-check a few old years in case the station had a long gap before its "first" year
+        found = [int(y) for y, v in st["years"].items() if v.get("reports", 0) > 0]
+        if found and min(found) > FIRST_YEAR:
+            for year in SPOT_YEARS:
+                if year < min(found) and str(year) not in st["years"] and not time.time() - START > MAX_RUNTIME:
+                    if check_year(sid, st, year) is not None:
+                        save(cov)
     save(cov)
     print("Coverage check complete.")
     for name, s in cov["stations"].items():

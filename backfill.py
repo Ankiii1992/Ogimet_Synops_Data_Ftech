@@ -108,7 +108,13 @@ def fetch_week(station_id, name, end):
                 raise RuntimeError(f"HTTP {r.status_code} (Ogimet is limiting us)")
             r.raise_for_status()
             df = prod.parse_ogimet(r.text, name)
-            return df if df is not None else pd.DataFrame()
+            if df is not None:
+                return df
+            # "Status: 403 Forbidden" (sent with HTTP 200) or a page cut off half-way is not "no data"
+            tail = " ".join(r.text.split())[-400:]
+            if "Forbidden" in r.text or "Copyright" not in tail:
+                raise RuntimeError("Ogimet sent a 'try later' or incomplete page")
+            return pd.DataFrame()
         except Exception as e:
             wait = 180 * (attempt + 1)
             print(f"      ! {name} week to {end}: {e}; waiting {wait}s")
@@ -259,7 +265,7 @@ def main():
                 if year == years[0]:
                     print(f"   {name}: not in the coverage results; skipped")
                 continue
-            if year < st["first_year"]:
+            if year < st["first_year"] - 1:  # one year earlier too, in case it started mid-year
                 continue
             done = progress[name].get(str(year))
             if done and done.get("complete"):
