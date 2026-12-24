@@ -116,7 +116,7 @@ def fetch_week(station_id, name, end):
                 raise RuntimeError("Ogimet sent a 'try later' or incomplete page")
             return pd.DataFrame()
         except Exception as e:
-            wait = 180 * (attempt + 1)
+            wait = [90, 240, 480, 900][attempt]
             print(f"      ! {name} week to {end}: {e}; waiting {wait}s")
             time.sleep(wait)
     return None

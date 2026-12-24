@@ -14,8 +14,16 @@ on:
         description: 'Write Google Sheets (yes/no)'
         required: false
         default: 'yes'
+      jobs:
+        description: 'How many jobs side by side (1-6)'
+        required: false
+        default: '2'
+      delay:
+        description: 'Seconds between Ogimet requests per job, e.g. 25-35'
+        required: false
+        default: '25-35'
       round:
-        description: 'Round number (set automatically; stops after 25)'
+        description: 'Round number (set automatically; stops after 40)'
         required: false
         default: '1'
 
@@ -32,13 +40,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      groups: ${{ steps.g.outputs.groups }}
+      count: ${{ steps.g.outputs.count }}
+    steps:
+    - id: g
+      run: |
+        n="${{ inputs.jobs || '2' }}"; case "$n" in [1-6]) ;; *) n=2 ;; esac
+        echo "count=$n" >> "$GITHUB_OUTPUT"
+        echo "groups=[$(seq -s, 0 $((n-1)))]" >> "$GITHUB_OUTPUT"
+
   backfill:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        group: [0, 1, 2, 3, 4, 5]   # 6 jobs side by side, each on its own machine and IP
+        group: ${{ fromJSON(needs.plan.outputs.groups) }}   # each job on its own machine
     steps:
     - name: Checkout repository code
       uses: actions/checkout@v4
@@ -54,14 +75,15 @@ jobs:
       run: |
         echo '${{ secrets.GCP_KEY }}' > service_account.json
     - name: Wait a little so the jobs do not hit Ogimet at the same moment
-      run: sleep $(( ${{ matrix.group }} * 20 ))
+      run: sleep $(( ${{ matrix.group }} * 45 ))
     - name: Backfill
       env:
         BACKFILL_YEARS: ${{ inputs.years }}
         BACKFILL_STATIONS: ${{ inputs.stations }}
         BACKFILL_SHEETS: ${{ inputs.sheets }}
         BACKFILL_GROUP: ${{ matrix.group }}
-        BACKFILL_GROUPS: 6
+        BACKFILL_GROUPS: ${{ needs.plan.outputs.count }}
+        BACKFILL_DELAY: ${{ inputs.delay || '25-35' }}
       run: python backfill.py
     - name: Commit history files
       if: always()
@@ -104,8 +126,9 @@ jobs:
       run: |
         if [ -z "$(ls -A more 2>/dev/null)" ]; then echo "All done for these settings."; exit 0; fi
         next=$(( ${{ inputs.round || 1 }} + 1 ))
-        if [ "$next" -gt 25 ]; then echo "Stopping after 25 rounds; start it again by hand if needed."; exit 0; fi
+        if [ "$next" -gt 40 ]; then echo "Stopping after 40 rounds; start it again by hand if needed."; exit 0; fi
         gh api -X POST repos/${{ github.repository }}/actions/workflows/backfill.yaml/dispatches \
           -f ref=main -f "inputs[years]=${{ inputs.years }}" -f "inputs[stations]=${{ inputs.stations }}" \
-          -f "inputs[sheets]=${{ inputs.sheets }}" -f "inputs[round]=$next"
+          -f "inputs[sheets]=${{ inputs.sheets }}" -f "inputs[jobs]=${{ inputs.jobs }}" \
+          -f "inputs[delay]=${{ inputs.delay }}" -f "inputs[round]=$next"
         echo "Started round $next."
