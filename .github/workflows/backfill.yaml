@@ -14,6 +14,10 @@ on:
         description: 'Write Google Sheets (yes/no)'
         required: false
         default: 'yes'
+      round:
+        description: 'Round number (set automatically; stops after 25)'
+        required: false
+        default: '1'
 
 permissions:
   contents: write
@@ -30,6 +34,10 @@ jobs:
   backfill:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2, 3, 4, 5]   # 6 jobs side by side, each on its own machine and IP
     steps:
     - name: Checkout repository code
       uses: actions/checkout@v4
@@ -44,11 +52,15 @@ jobs:
     - name: Authenticate Google Service Account
       run: |
         echo '${{ secrets.GCP_KEY }}' > service_account.json
+    - name: Wait a little so the jobs do not hit Ogimet at the same moment
+      run: sleep $(( ${{ matrix.group }} * 20 ))
     - name: Backfill
       env:
         BACKFILL_YEARS: ${{ inputs.years }}
         BACKFILL_STATIONS: ${{ inputs.stations }}
         BACKFILL_SHEETS: ${{ inputs.sheets }}
+        BACKFILL_GROUP: ${{ matrix.group }}
+        BACKFILL_GROUPS: 6
       run: python backfill.py
     - name: Commit history files
       if: always()
@@ -56,12 +68,43 @@ jobs:
         rm -f service_account.json
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        git add data/history data/daily data/backfill_progress.json 2>/dev/null || true
-        git diff --staged --quiet || (git commit -m "Backfill SYNOP history" && git pull --rebase origin main && git push)
-    - name: Start the next run if work is left
+        git add data/history data/daily data/backfill_progress 2>/dev/null || true
+        if git diff --staged --quiet; then exit 0; fi
+        git commit -m "Backfill SYNOP history (group ${{ matrix.group }})"
+        for i in 1 2 3 4 5; do
+          git pull --rebase origin main && git push && exit 0
+          sleep $(( RANDOM % 30 + 10 ))
+        done
+        exit 1
+    - name: Note that work is left
       if: success() && hashFiles('.backfill_more') != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: more-${{ matrix.group }}
+        path: .backfill_more
+        include-hidden-files: true
+        retention-days: 1
+
+  next-round:
+    needs: backfill
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check whether any job had work left
+      id: more
+      uses: actions/download-artifact@v4
+      continue-on-error: true
+      with:
+        pattern: more-*
+        path: more
+    - name: Start the next round
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
+        if [ -z "$(ls -A more 2>/dev/null)" ]; then echo "All done for these settings."; exit 0; fi
+        next=$(( ${{ inputs.round || 1 }} + 1 ))
+        if [ "$next" -gt 25 ]; then echo "Stopping after 25 rounds; start it again by hand if needed."; exit 0; fi
         gh api -X POST repos/${{ github.repository }}/actions/workflows/backfill.yaml/dispatches \
-          -f ref=main -f "inputs[years]=${{ inputs.years }}" -f "inputs[stations]=${{ inputs.stations }}" -f "inputs[sheets]=${{ inputs.sheets }}"
+          -f ref=main -f "inputs[years]=${{ inputs.years }}" -f "inputs[stations]=${{ inputs.stations }}" \
+          -f "inputs[sheets]=${{ inputs.sheets }}" -f "inputs[round]=$next"
+        echo "Started round $next."

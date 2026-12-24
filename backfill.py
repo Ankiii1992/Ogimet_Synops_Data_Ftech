@@ -15,8 +15,8 @@ much longer ranges), parses the pages with the same code as the live
 Which years to fetch comes from data/station_coverage.json (written by
 coverage_check.py), so years before a station started are skipped.
 
-Progress is kept in data/backfill_progress.json, so the job can stop and
-resume. It stops by itself before GitHub's 6-hour limit and leaves a file
+Progress is kept per station in data/backfill_progress/<Station>.json, so
+the job can stop and resume, and several jobs can run side by side. It stops by itself before GitHub's 6-hour limit and leaves a file
 named .backfill_more when there is work left, so the workflow can start
 the next run.
 
@@ -25,6 +25,8 @@ Settings (environment variables):
   BACKFILL_STATIONS  comma-separated names, or "all" (default)
   BACKFILL_SHEETS    "yes" (default) to write Google Sheets, "no" for JSON only
   BACKFILL_DELAY     seconds between Ogimet requests, e.g. "10-15" (default)
+  BACKFILL_GROUP     this job's group number, 0-based (default 0)
+  BACKFILL_GROUPS    how many parallel jobs share the stations (default 1)
 """
 import importlib.util
 import json
@@ -40,7 +42,7 @@ import requests
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 COVERAGE = os.path.join(DATA, "station_coverage.json")
-PROGRESS = os.path.join(DATA, "backfill_progress.json")
+PROGRESS_DIR = os.path.join(DATA, "backfill_progress")  # one file per station, so parallel jobs never share a file
 MORE_FLAG = os.path.join(HERE, ".backfill_more")
 MAX_RUNTIME = 5.4 * 3600
 WEEK = 7  # days per Ogimet request
@@ -85,6 +87,10 @@ def save_json(path, obj, compact=False):
         else:
             json.dump(obj, f, indent=1, sort_keys=True)
             f.write("\n")
+
+
+def progress_path(name):
+    return os.path.join(PROGRESS_DIR, slug(name) + ".json")
 
 
 def out_of_time():
@@ -229,12 +235,15 @@ def main():
     if not cov:
         print("data/station_coverage.json is missing: run the coverage check first.")
         return 1
-    progress = load_json(PROGRESS, {})
     this_year = datetime.now(timezone.utc).year
     years = parse_range(os.environ.get("BACKFILL_YEARS"), 2000, this_year)
     wanted = os.environ.get("BACKFILL_STATIONS", "all").strip()
     stations = [(sid, n) for sid, n in prod.STATIONS.items()
                 if wanted in ("", "all") or n in [w.strip() for w in wanted.split(",")]]
+    group, groups = int(os.environ.get("BACKFILL_GROUP", "0")), int(os.environ.get("BACKFILL_GROUPS", "1"))
+    stations = [st for i, st in enumerate(stations) if i % groups == group]
+    print("Stations in this job: " + ", ".join(n for _, n in stations))
+    progress = {n: load_json(progress_path(n), {}) for _, n in stations}
     sheets = Sheets() if WRITE_SHEETS else None
     missing_books = set()
 
@@ -252,13 +261,12 @@ def main():
                 continue
             if year < st["first_year"]:
                 continue
-            done = progress.get(name, {}).get(str(year))
+            done = progress[name].get(str(year))
             if done and done.get("complete"):
                 continue
             if out_of_time():
                 print("Time limit reached; progress saved for the next run.")
                 open(MORE_FLAG, "w").close()
-                save_json(PROGRESS, progress)
                 return 0
             print(f"== {year} {name}")
             raw = fetch_year(sid, name, year)
@@ -279,10 +287,9 @@ def main():
                     entry["sheet_rows_added"] = added
                 print(f"   {name} {year}: {len(raw)} reports, "
                       f"{(raw['Condition'] != '').sum()} with a condition")
-            progress.setdefault(name, {})[str(year)] = entry
-            save_json(PROGRESS, progress)
+            progress[name][str(year)] = entry
+            save_json(progress_path(name), progress[name])
 
-    save_json(PROGRESS, progress)
     if missing_books:
         print("Spreadsheets to create and share: " + ", ".join(f"Synops_{y}" for y in sorted(missing_books)))
     print("Backfill pass finished.")
