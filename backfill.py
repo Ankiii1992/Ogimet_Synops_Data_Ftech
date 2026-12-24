@@ -102,12 +102,12 @@ NO_DATA = "NO DATA FOUND"
 LIMIT = "Limit for old data queries exceeded"  # Ogimet: one old-data query per 20 s per IP
 
 
-def ask_ogimet(station_id, name, end, ndays=WEEK):
+def ask_ogimet(station_id, name, end, ndays=WEEK, hour=21):
     """One Ogimet query, retried by the kind of answer.
 
     Returns a DataFrame (empty = Ogimet says NO DATA FOUND), or None if it kept refusing.
     """
-    url = prod.ogimet_url(station_id, end.year, end.month, end.day, 21, ndays)
+    url = prod.ogimet_url(station_id, end.year, end.month, end.day, hour, ndays)
     for attempt in range(12):
         why, wait = None, 0
         try:
@@ -132,29 +132,49 @@ def ask_ogimet(station_id, name, end, ndays=WEEK):
     return None
 
 
+def year_windows(year):
+    """(start, end) pairs, each start at 00:00 on day 1/8/15/22/29 of a month, end 7 days later.
+
+    Ogimet only returns the part of a window that falls in the month where the window
+    STARTS (tested: 7 days before 4 Feb 21:00 gives only 28-31 Jan). Starting every window
+    inside its month, at 00:00, avoids losing the first days of each month.
+    The current month stops at today 00:00 (the live job covers today; Ogimet refuses future ends).
+    """
+    today = datetime.now(timezone.utc).date()
+    out = []
+    for month in range(1, 13):
+        for d in (1, 8, 15, 22, 29):
+            try:
+                start = date(year, month, d)
+            except ValueError:  # e.g. 29 Feb in a normal year
+                continue
+            if start >= today:
+                return out
+            end = min(start + timedelta(days=WEEK), today)
+            out.append((start, end))
+    return out
+
+
 def fetch_year(station_id, name, year, on_quarter=None):
-    """All reports for one calendar year (UTC), week by week. None if Ogimet kept refusing.
+    """All reports for one calendar year (UTC). None if Ogimet kept refusing.
 
     on_quarter(df_so_far) is called after each 3 months so results are saved as they come.
     """
-    today = datetime.now(timezone.utc).date()
-    last = min(date(year, 12, 31), today)
-    ends, d = [], date(year, 1, WEEK)
-    while d < last:
-        ends.append(d)
-        d += timedelta(days=WEEK)
-    ends.append(last)
     parts, quarter = [], 1
-    for end in ends:
-        df = ask_ogimet(station_id, name, end)
+    for start, end in year_windows(year):
+        # Ogimet: "N days before <end> at 00:00" -> start..end inclusive, all inside start's month
+        df = ask_ogimet(station_id, name, end, ndays=(end - start).days, hour=0)
         time.sleep(random.uniform(*DELAY))
         if df is None:
             return None
-        print(f"   {name} {year} week to {end:%d %b}: {len(df)} reports")
+        if not df.empty:
+            df = df[df["Timestamp_UTC"].dt.month == start.month]
+        print(f"   {name} {year} {start:%d %b} to {end:%d %b}: {len(df)} reports")
         if not df.empty:
             parts.append(df)
-        if on_quarter and parts and (end.month - 1) // 3 + 1 > quarter:
-            quarter = (end.month - 1) // 3 + 1
+        q = (start.month - 1) // 3 + 1
+        if on_quarter and parts and q > quarter:
+            quarter = q
             on_quarter(_clean_year(parts, year))
     return _clean_year(parts, year) if parts else pd.DataFrame()
 
@@ -168,7 +188,7 @@ def _clean_year(parts, year):
 def year_has_data(station_id, name, year):
     """Quick look (mid-January, then mid-July) before skipping a year. None if Ogimet kept refusing."""
     for m in (1, 7):
-        df = ask_ogimet(station_id, name, date(year, m, 18))
+        df = ask_ogimet(station_id, name, date(year, m, 22), ndays=WEEK, hour=0)  # 15-22, inside the month
         time.sleep(random.uniform(*DELAY))
         if df is None:
             return None
