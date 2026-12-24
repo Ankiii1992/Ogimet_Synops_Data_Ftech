@@ -19,9 +19,9 @@ on:
         required: false
         default: '2'
       delay:
-        description: 'Seconds between Ogimet requests per job, e.g. 25-35'
+        description: 'Seconds between Ogimet requests per job (Ogimet allows 1 per 20 s per IP)'
         required: false
-        default: '25-35'
+        default: '22-25'
       round:
         description: 'Round number (set automatically; stops after 40)'
         required: false
@@ -83,7 +83,7 @@ jobs:
         BACKFILL_SHEETS: ${{ inputs.sheets }}
         BACKFILL_GROUP: ${{ matrix.group }}
         BACKFILL_GROUPS: ${{ needs.plan.outputs.count }}
-        BACKFILL_DELAY: ${{ inputs.delay || '25-35' }}
+        BACKFILL_DELAY: ${{ inputs.delay || '22-25' }}
       run: python backfill.py
     - name: Commit history files
       if: always()

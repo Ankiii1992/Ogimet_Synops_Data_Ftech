@@ -24,7 +24,7 @@ Settings (environment variables):
   BACKFILL_YEARS     e.g. "2001-2026" or "2025" (default: all covered years)
   BACKFILL_STATIONS  comma-separated names, or "all" (default)
   BACKFILL_SHEETS    "yes" (default) to write Google Sheets, "no" for JSON only
-  BACKFILL_DELAY     seconds between Ogimet requests, e.g. "10-15" (default)
+  BACKFILL_DELAY     seconds between Ogimet requests, e.g. "22-25" (default; Ogimet allows 1 per 20 s per IP)
   BACKFILL_GROUP     this job's group number, 0-based (default 0)
   BACKFILL_GROUPS    how many parallel jobs share the stations (default 1)
 """
@@ -68,7 +68,7 @@ def parse_range(text, lo, hi):
     return [int(text)]
 
 
-DELAY = tuple(float(x) for x in os.environ.get("BACKFILL_DELAY", "10-15").split("-"))
+DELAY = tuple(float(x) for x in os.environ.get("BACKFILL_DELAY", "22-25").split("-"))
 WRITE_SHEETS = os.environ.get("BACKFILL_SHEETS", "yes").lower() != "no"
 
 
@@ -98,32 +98,45 @@ def out_of_time():
 
 
 # ---------------------------------------------------------------- Ogimet
-def fetch_week(station_id, name, end):
-    """Reports for the 7 days ending at 21 UTC on `end` (a date). None = failed."""
-    url = prod.ogimet_url(station_id, end.year, end.month, end.day, 21, WEEK)
-    for attempt in range(4):
+NO_DATA = "NO DATA FOUND"
+LIMIT = "Limit for old data queries exceeded"  # Ogimet: one old-data query per 20 s per IP
+
+
+def ask_ogimet(station_id, name, end, ndays=WEEK):
+    """One Ogimet query, retried by the kind of answer.
+
+    Returns a DataFrame (empty = Ogimet says NO DATA FOUND), or None if it kept refusing.
+    """
+    url = prod.ogimet_url(station_id, end.year, end.month, end.day, 21, ndays)
+    for attempt in range(12):
+        why, wait = None, 0
         try:
             r = requests.get(url, headers=HEADERS, timeout=45)
-            if r.status_code in (403, 429, 503):
-                raise RuntimeError(f"HTTP {r.status_code} (Ogimet is limiting us)")
-            r.raise_for_status()
-            df = prod.parse_ogimet(r.text, name)
-            if df is not None:
-                return df
-            # "Status: 403 Forbidden" (sent with HTTP 200) or a page cut off half-way is not "no data"
-            tail = " ".join(r.text.split())[-400:]
-            if "Forbidden" in r.text or "Copyright" not in tail:
-                raise RuntimeError("Ogimet sent a 'try later' or incomplete page")
-            return pd.DataFrame()
+            text = r.text or ""
+            if r.status_code == 200:
+                df = prod.parse_ogimet(text, name)
+                if df is not None:
+                    return df
+                if NO_DATA in text:
+                    return pd.DataFrame()
+            if LIMIT in text:
+                why, wait = "Ogimet limit (1 query per 20 s)", 25
+            elif r.status_code in (403, 429) or "403 Forbidden" in text:
+                why, wait = "403 Forbidden (asked too often)", [120, 300, 600][min(attempt, 2)]
+            else:
+                why, wait = f"unexpected reply (HTTP {r.status_code}, {len(text)} bytes)", 60
         except Exception as e:
-            wait = [90, 240, 480, 900][attempt]
-            print(f"      ! {name} week to {end}: {e}; waiting {wait}s")
-            time.sleep(wait)
+            why, wait = f"network error: {e}", 60
+        print(f"      ! {name} {end}: {why}; retrying in {wait}s")
+        time.sleep(wait)
     return None
 
 
-def fetch_year(station_id, name, year):
-    """All reports for one calendar year (UTC). None if Ogimet kept failing."""
+def fetch_year(station_id, name, year, on_quarter=None):
+    """All reports for one calendar year (UTC), week by week. None if Ogimet kept refusing.
+
+    on_quarter(df_so_far) is called after each 3 months so results are saved as they come.
+    """
     today = datetime.now(timezone.utc).date()
     last = min(date(year, 12, 31), today)
     ends, d = [], date(year, 1, WEEK)
@@ -131,20 +144,37 @@ def fetch_year(station_id, name, year):
         ends.append(d)
         d += timedelta(days=WEEK)
     ends.append(last)
-    parts = []
+    parts, quarter = [], 1
     for end in ends:
-        df = fetch_week(station_id, name, end)
+        df = ask_ogimet(station_id, name, end)
+        time.sleep(random.uniform(*DELAY))
+        if df is None:
+            return None
+        print(f"   {name} {year} week to {end:%d %b}: {len(df)} reports")
+        if not df.empty:
+            parts.append(df)
+        if on_quarter and parts and (end.month - 1) // 3 + 1 > quarter:
+            quarter = (end.month - 1) // 3 + 1
+            on_quarter(_clean_year(parts, year))
+    return _clean_year(parts, year) if parts else pd.DataFrame()
+
+
+def _clean_year(parts, year):
+    df = pd.concat(parts, ignore_index=True)
+    df = df[df["Timestamp_UTC"].dt.year == year]
+    return df.drop_duplicates(subset=["Timestamp_UTC"]).sort_values("Timestamp_UTC")
+
+
+def year_has_data(station_id, name, year):
+    """Quick look (mid-January, then mid-July) before skipping a year. None if Ogimet kept refusing."""
+    for m in (1, 7):
+        df = ask_ogimet(station_id, name, date(year, m, 18))
         time.sleep(random.uniform(*DELAY))
         if df is None:
             return None
         if not df.empty:
-            parts.append(df)
-    if not parts:
-        return pd.DataFrame()
-    df = pd.concat(parts, ignore_index=True)
-    df = df[df["Timestamp_UTC"].dt.year == year]
-    df = df.drop_duplicates(subset=["Timestamp_UTC"]).sort_values("Timestamp_UTC")
-    return df
+            return True
+    return False
 
 
 # ---------------------------------------------------------------- outputs
@@ -265,17 +295,39 @@ def main():
                 if year == years[0]:
                     print(f"   {name}: not in the coverage results; skipped")
                 continue
-            if year < st["first_year"] - 1:  # one year earlier too, in case it started mid-year
-                continue
             done = progress[name].get(str(year))
-            if done and done.get("complete"):
+            if done and (done.get("complete") or done.get("probe") == "no data"):
                 continue
+            if year < st["first_year"] - 1:
+                # Before the first year found: look once with the exact reading before skipping
+                if out_of_time():
+                    open(MORE_FLAG, "w").close()
+                    return 0
+                found = year_has_data(sid, name, year)
+                if found is None:
+                    open(MORE_FLAG, "w").close()
+                    continue
+                if not found:
+                    print(f"   {name} {year}: NO DATA FOUND (checked January and July)")
+                    progress[name][str(year)] = {"probe": "no data"}
+                    save_json(progress_path(name), progress[name])
+                    continue
+                print(f"   {name} {year}: has data after all; fetching the year")
             if out_of_time():
                 print("Time limit reached; progress saved for the next run.")
                 open(MORE_FLAG, "w").close()
                 return 0
             print(f"== {year} {name}")
-            raw = fetch_year(sid, name, year)
+
+            def save_part(df, _y=year, _n=name):
+                proc_part = prod.process_rainfall(df)
+                write_history_json(_n, _y, proc_part)
+                update_daily_json(_n, proc_part)
+                if sheets:
+                    sheets.write(_y, _n, proc_part)
+                print(f"   {_n} {_y}: saved {len(df)} reports so far")
+
+            raw = fetch_year(sid, name, year, on_quarter=save_part)
             if raw is None:
                 print(f"   {name} {year}: Ogimet kept failing; will retry next run")
                 open(MORE_FLAG, "w").close()
