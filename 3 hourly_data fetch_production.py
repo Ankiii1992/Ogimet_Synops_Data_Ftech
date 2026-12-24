@@ -5,6 +5,7 @@ import json
 import re
 import gspread
 from io import StringIO
+from bs4 import BeautifulSoup
 # Added 'timezone' explicitly to handle reliable UTC lookups
 from datetime import datetime, timedelta, timezone
 from oauth2client.service_account import ServiceAccountCredentials
@@ -70,7 +71,10 @@ def get_station_data(station_id, station_name):
         response = requests.get(url, headers=headers, timeout=20)
         
         # Ogimet shows present weather (WW) as an icon; keep its label text so read_html can see it
-        html = re.sub(r'<img[^>]*?\balt="([^"]*)"[^>]*>', r'\1', response.text)
+        soup = BeautifulSoup(response.text, 'lxml')
+        for im in soup.find_all('img'):
+            im.replace_with(im.get('alt') or im.get('title') or '')
+        html = str(soup)
         tables = pd.read_html(StringIO(html), header=0)
         df = next((t for t in tables if 'Date' in t.columns), None)
         
@@ -106,7 +110,9 @@ def get_station_data(station_id, station_name):
         clean['Cloud'] = pd.to_numeric(df['N t'] if 'N t' in df.columns else pd.Series([None] * len(df), index=df.index), errors='coerce')
         clean['Prec_Raw'] = df['Prec (mm)'].astype(str)
         
-        return clean.dropna(subset=['Timestamp_UTC'])
+        clean = clean.dropna(subset=['Timestamp_UTC'])
+        print(f"   -> {station_name}: {(clean['Condition'] != '').sum()} of {len(clean)} reports have a condition; WW column {'found' if 'WW' in df.columns else 'MISSING'} ({', '.join(map(str, df.columns))})")
+        return clean
     except Exception as e:
         print(f"   [!] Error: {e}")
         return None
