@@ -2,6 +2,7 @@ import requests
 import pandas as pd
 import os
 import json
+import re
 import gspread
 from io import StringIO
 # Added 'timezone' explicitly to handle reliable UTC lookups
@@ -68,7 +69,9 @@ def get_station_data(station_id, station_name):
         }
         response = requests.get(url, headers=headers, timeout=20)
         
-        tables = pd.read_html(StringIO(response.text), header=0)
+        # Ogimet shows present weather (WW) as an icon; keep its label text so read_html can see it
+        html = re.sub(r'<img[^>]*?\balt="([^"]*)"[^>]*>', r'\1', response.text)
+        tables = pd.read_html(StringIO(html), header=0)
         df = next((t for t in tables if 'Date' in t.columns), None)
         
         if df is None: return None
@@ -96,7 +99,11 @@ def get_station_data(station_id, station_name):
         clean['WindSpd'] = pd.to_numeric(df['ff kmh'], errors='coerce')
         clean['Pressure'] = pd.to_numeric(df['P sea hPa'], errors='coerce')
         clean['Visibility'] = pd.to_numeric(df.get('Vis km', pd.Series(dtype=float)), errors='coerce')
-        clean['Condition'] = df.get('ww', pd.Series(dtype=str)).astype(str)
+        # e.g. "Smoke. Daylight. At 12/24/2026 12:00 UTC" -> "Smoke"
+        ww = df['WW'] if 'WW' in df.columns else pd.Series([None] * len(df), index=df.index)
+        clean['Condition'] = ww.apply(lambda v: '' if pd.isna(v) else str(v).split('.')[0].strip())
+        # Total cloud cover in oktas (0-8; 9 = sky obscured)
+        clean['Cloud'] = pd.to_numeric(df['N t'] if 'N t' in df.columns else pd.Series([None] * len(df), index=df.index), errors='coerce')
         clean['Prec_Raw'] = df['Prec (mm)'].astype(str)
         
         return clean.dropna(subset=['Timestamp_UTC'])
@@ -138,6 +145,7 @@ def process_rainfall(df):
         d['Timestamp_UTC'] = d.pop('Timestamp_UTC_Label')
         d['Timestamp_IST'] = d.pop('Timestamp_IST_Label')
         if 'Prec_Raw' in d: del d['Prec_Raw']
+        d['Cloud'] = d.pop('Cloud', None)  # keep as the last column so existing tabs stay aligned
         processed.append(d)
         
     # Flip back to newest first for display
@@ -187,7 +195,11 @@ def update_google_sheets(all_data_frames):
         try:
             worksheet = sh.worksheet(tab_name)
             # Check Column A for existing timestamps to prevent duplicates
-            existing_timestamps = worksheet.col_values(1)[1:] 
+            col_a, header = worksheet.batch_get(['A:A', '1:1'])
+            existing_timestamps = [r[0] for r in col_a[1:] if r]
+            # Add any new column headers (e.g. Cloud) to tabs created before they existed
+            if not header or len(header[0]) < len(df_new.columns):
+                worksheet.update(values=[df_new.columns.tolist()], range_name='A1')
             df_to_append = df_new[~df_new['Timestamp_UTC'].isin(existing_timestamps)]
             
         except gspread.exceptions.WorksheetNotFound:

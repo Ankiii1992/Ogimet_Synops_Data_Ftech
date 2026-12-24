@@ -6,7 +6,7 @@ Used by:
 
 Record format (3-hourly, keyed by UTC time):
   {"t": "2026-12-20T03:00Z", "T": 21.4, "Tx": null, "Tn": null, "Td": 9.8,
-   "H": 52, "D": "NNW", "W": 7, "P": 1015.2, "R": 0.0}
+   "H": 52, "D": "NNW", "W": 7, "P": 1015.2, "R": 0.0, "C": "Haze", "N": 2}
 """
 import json
 import os
@@ -20,7 +20,7 @@ OBS_DIR = os.path.join(DATA_DIR, "obs")
 COLS = {  # sheet/DataFrame column -> compact key
     "Temp": "T", "Tmax": "Tx", "Tmin": "Tn", "DewPoint": "Td",
     "Humidity": "H", "Wind_Dir": "D", "WindSpd": "W", "Pressure": "P",
-    "Reported Rain": "R",
+    "Reported Rain": "R", "Condition": "C", "Cloud": "N",
 }
 
 
@@ -51,7 +51,7 @@ def df_to_records(df):
         rec = {"t": t}
         for col, key in COLS.items():
             v = row.get(col)
-            if key == "D":
+            if key in ("D", "C"):
                 v = str(v).strip() if v is not None and str(v).strip() not in ("", "nan", "None") else None
                 rec[key] = v
             else:
