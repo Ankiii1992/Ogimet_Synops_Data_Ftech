@@ -38,80 +38,85 @@ STATIONS = {
     "42916": "Daman"
 }
 
-def get_station_data(station_id, station_name):
-    print(f"-> Accessing Ogimet for {station_name}...")
-    
-    # 1. Capture the exact live UTC time
-    now_utc = datetime.now(timezone.utc)
-    
-    #2. Floor to nearest valid SYNOP hour (00, 03, 06, 09, 12, 15, 18, 21)
-    synop_hour = (now_utc.hour // 3) * 3
-    synop_year = now_utc.year
-    synop_month = now_utc.month
-    synop_day = now_utc.day
-    # 3. Dynamic URL generation using the computed parameters to bypass server caching
-    url = (
+def ogimet_url(station_id, year, month, day, hour, ndays):
+    return (
         f"https://www.ogimet.com/cgi-bin/gsynres?lang=en"
         f"&ind={station_id}"
-        f"&ano={synop_year}"
-        f"&mes={synop_month:02d}"
-        f"&day={synop_day:02d}"
-        f"&hora={synop_hour:02d}"
-        f"&ndays=2"
+        f"&ano={year}"
+        f"&mes={month:02d}"
+        f"&day={day:02d}"
+        f"&hora={hour:02d}"
+        f"&ndays={ndays}"
         f"&decoded=yes"
     )
-    
+
+def parse_ogimet(html_text, station_name):
+    """Turn an Ogimet decoded-synop page into the pipeline's DataFrame (None if no table)."""
+    # Ogimet shows present weather (WW) as an icon; keep its label text so read_html can see it
+    soup = BeautifulSoup(html_text, 'lxml')
+    for im in soup.find_all('img'):
+        im.replace_with(im.get('alt') or im.get('title') or '')
     try:
-        # Added explicit Cache-Control headers to block server-side proxy caching
+        tables = pd.read_html(StringIO(str(soup)), header=0)
+    except ValueError:  # page has no tables at all
+        return None
+    df = next((t for t in tables if 'Date' in t.columns and 'T (C)' in t.columns), None)
+    if df is None:
+        return None
+
+    clean = pd.DataFrame()
+
+    # --- TWO-COLUMN TIMESTAMP MERGE ---
+    date_part = df.iloc[:, 0].astype(str).str.strip()
+    time_part = df.iloc[:, 1].astype(str).str.strip()
+    combined_dt = date_part + " " + time_part
+    clean['Timestamp_UTC'] = pd.to_datetime(combined_dt, errors='coerce')
+
+    clean['Timestamp_IST'] = clean['Timestamp_UTC'] + timedelta(hours=5, minutes=30)
+    clean['Timestamp_UTC_Label'] = clean['Timestamp_UTC'].dt.strftime('%Y-%m-%d %H:%M') + ' UTC'
+    clean['Timestamp_IST_Label'] = clean['Timestamp_IST'].dt.strftime('%Y-%m-%d %H:%M') + ' IST'
+
+    none = pd.Series([None] * len(df), index=df.index)
+    col = lambda name: df[name] if name in df.columns else none
+    num = lambda name: pd.to_numeric(col(name), errors='coerce')
+
+    clean['Station'] = station_name
+    clean['Temp'] = num('T (C)')
+    clean['Tmax'] = num('Tmax (C)')
+    clean['Tmin'] = num('Tmin (C)')
+    clean['DewPoint'] = num('Td (C)')
+    clean['Humidity'] = num('Hr %')
+    clean['Wind_Dir'] = col('ddd').astype(str)
+    clean['WindSpd'] = num('ff kmh')
+    clean['Pressure'] = num('P sea hPa')
+    clean['Visibility'] = num('Vis km')
+    # e.g. "Smoke. Daylight. At 12/24/2026 12:00 UTC" -> "Smoke"
+    clean['Condition'] = col('WW').apply(lambda v: '' if pd.isna(v) else str(v).split('.')[0].strip())
+    # Total cloud cover in oktas (0-8; 9 = sky obscured)
+    clean['Cloud'] = num('N t')
+    clean['Prec_Raw'] = col('Prec (mm)').astype(str)
+
+    return clean.dropna(subset=['Timestamp_UTC'])
+
+def get_station_data(station_id, station_name):
+    print(f"-> Accessing Ogimet for {station_name}...")
+
+    # Live UTC time floored to the latest SYNOP hour (00, 03, ... 21); a fresh URL also avoids server caching
+    now_utc = datetime.now(timezone.utc)
+    url = ogimet_url(station_id, now_utc.year, now_utc.month, now_utc.day, (now_utc.hour // 3) * 3, 2)
+
+    try:
+        # Explicit Cache-Control headers to block server-side proxy caching
         headers = {
             'User-Agent': 'Mozilla/5.0',
             'Cache-Control': 'no-cache',
             'Pragma': 'no-cache'
         }
         response = requests.get(url, headers=headers, timeout=20)
-        
-        # Ogimet shows present weather (WW) as an icon; keep its label text so read_html can see it
-        soup = BeautifulSoup(response.text, 'lxml')
-        for im in soup.find_all('img'):
-            im.replace_with(im.get('alt') or im.get('title') or '')
-        html = str(soup)
-        tables = pd.read_html(StringIO(html), header=0)
-        df = next((t for t in tables if 'Date' in t.columns), None)
-        
-        if df is None: return None
-
-        clean = pd.DataFrame()
-
-        # --- TWO-COLUMN TIMESTAMP MERGE ---
-        date_part = df.iloc[:, 0].astype(str).str.strip()
-        time_part = df.iloc[:, 1].astype(str).str.strip()
-        
-        combined_dt = date_part + " " + time_part
-        clean['Timestamp_UTC'] = pd.to_datetime(combined_dt, errors='coerce')
-
-        clean['Timestamp_IST'] = clean['Timestamp_UTC'] + timedelta(hours=5, minutes=30)
-        clean['Timestamp_UTC_Label'] = clean['Timestamp_UTC'].dt.strftime('%Y-%m-%d %H:%M') + ' UTC'
-        clean['Timestamp_IST_Label'] = clean['Timestamp_IST'].dt.strftime('%Y-%m-%d %H:%M') + ' IST'
-        
-        clean['Station'] = station_name
-        clean['Temp'] = pd.to_numeric(df['T (C)'], errors='coerce')
-        clean['Tmax'] = pd.to_numeric(df.get('Tmax (C)', pd.Series(dtype=float)), errors='coerce')
-        clean['Tmin'] = pd.to_numeric(df.get('Tmin (C)', pd.Series(dtype=float)), errors='coerce')
-        clean['DewPoint'] = pd.to_numeric(df.get('Td (C)', pd.Series(dtype=float)), errors='coerce')
-        clean['Humidity'] = pd.to_numeric(df['Hr %'], errors='coerce')
-        clean['Wind_Dir'] = df.get('ddd', pd.Series(dtype=str)).astype(str)
-        clean['WindSpd'] = pd.to_numeric(df['ff kmh'], errors='coerce')
-        clean['Pressure'] = pd.to_numeric(df['P sea hPa'], errors='coerce')
-        clean['Visibility'] = pd.to_numeric(df.get('Vis km', pd.Series(dtype=float)), errors='coerce')
-        # e.g. "Smoke. Daylight. At 12/24/2026 12:00 UTC" -> "Smoke"
-        ww = df['WW'] if 'WW' in df.columns else pd.Series([None] * len(df), index=df.index)
-        clean['Condition'] = ww.apply(lambda v: '' if pd.isna(v) else str(v).split('.')[0].strip())
-        # Total cloud cover in oktas (0-8; 9 = sky obscured)
-        clean['Cloud'] = pd.to_numeric(df['N t'] if 'N t' in df.columns else pd.Series([None] * len(df), index=df.index), errors='coerce')
-        clean['Prec_Raw'] = df['Prec (mm)'].astype(str)
-        
-        clean = clean.dropna(subset=['Timestamp_UTC'])
-        print(f"   -> {station_name}: {(clean['Condition'] != '').sum()} of {len(clean)} reports have a condition; WW column {'found' if 'WW' in df.columns else 'MISSING'} ({', '.join(map(str, df.columns))})")
+        clean = parse_ogimet(response.text, station_name)
+        if clean is None:
+            return None
+        print(f"   -> {station_name}: {(clean['Condition'] != '').sum()} of {len(clean)} reports have a condition")
         return clean
     except Exception as e:
         print(f"   [!] Error: {e}")

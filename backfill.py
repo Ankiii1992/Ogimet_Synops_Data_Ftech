@@ -1,0 +1,293 @@
+"""Backfill SYNOP history from Ogimet into yearly Google Sheets and JSON files.
+
+For every station and year it fetches Ogimet week by week (Ogimet refuses
+much longer ranges), parses the pages with the same code as the live
+3-hourly job, and then:
+
+  * writes the year to the spreadsheet "Synops_<year>", one tab per station,
+    with the same columns as the live job (newest row at the top). Rows
+    already in a tab are kept; only missing timestamps are added.
+  * writes data/history/<Station>/<year>.json   (3-hourly records)
+  * updates data/daily/<Station>.json            (one line per IMD day:
+    max from the 12 UTC report, min and 24 h rain from the 03 UTC report,
+    RH at 08:30 and 17:30 IST)
+
+Which years to fetch comes from data/station_coverage.json (written by
+coverage_check.py), so years before a station started are skipped.
+
+Progress is kept in data/backfill_progress.json, so the job can stop and
+resume. It stops by itself before GitHub's 6-hour limit and leaves a file
+named .backfill_more when there is work left, so the workflow can start
+the next run.
+
+Settings (environment variables):
+  BACKFILL_YEARS     e.g. "2001-2026" or "2025" (default: all covered years)
+  BACKFILL_STATIONS  comma-separated names, or "all" (default)
+  BACKFILL_SHEETS    "yes" (default) to write Google Sheets, "no" for JSON only
+  BACKFILL_DELAY     seconds between Ogimet requests, e.g. "10-15" (default)
+"""
+import importlib.util
+import json
+import os
+import random
+import sys
+import time
+from datetime import date, datetime, timedelta, timezone
+
+import pandas as pd
+import requests
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(HERE, "data")
+COVERAGE = os.path.join(DATA, "station_coverage.json")
+PROGRESS = os.path.join(DATA, "backfill_progress.json")
+MORE_FLAG = os.path.join(HERE, ".backfill_more")
+MAX_RUNTIME = 5.4 * 3600
+WEEK = 7  # days per Ogimet request
+
+spec = importlib.util.spec_from_file_location("prod", os.path.join(HERE, "3 hourly_data fetch_production.py"))
+prod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(prod)
+
+from json_export import df_to_records, slug  # noqa: E402
+
+HEADERS = {"User-Agent": "Mozilla/5.0", "Cache-Control": "no-cache"}
+START = time.time()
+
+
+# ---------------------------------------------------------------- settings
+def parse_range(text, lo, hi):
+    text = (text or "").strip()
+    if not text or text == "all":
+        return list(range(hi, lo - 1, -1))
+    if "-" in text:
+        a, b = (int(x) for x in text.split("-", 1))
+        return list(range(max(a, b), min(a, b) - 1, -1))
+    return [int(text)]
+
+
+DELAY = tuple(float(x) for x in os.environ.get("BACKFILL_DELAY", "10-15").split("-"))
+WRITE_SHEETS = os.environ.get("BACKFILL_SHEETS", "yes").lower() != "no"
+
+
+def load_json(path, default):
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    return default
+
+
+def save_json(path, obj, compact=False):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        if compact:
+            json.dump(obj, f, separators=(",", ":"))
+        else:
+            json.dump(obj, f, indent=1, sort_keys=True)
+            f.write("\n")
+
+
+def out_of_time():
+    return time.time() - START > MAX_RUNTIME
+
+
+# ---------------------------------------------------------------- Ogimet
+def fetch_week(station_id, name, end):
+    """Reports for the 7 days ending at 21 UTC on `end` (a date). None = failed."""
+    url = prod.ogimet_url(station_id, end.year, end.month, end.day, 21, WEEK)
+    for attempt in range(4):
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=45)
+            if r.status_code in (403, 429, 503):
+                raise RuntimeError(f"HTTP {r.status_code} (Ogimet is limiting us)")
+            r.raise_for_status()
+            df = prod.parse_ogimet(r.text, name)
+            return df if df is not None else pd.DataFrame()
+        except Exception as e:
+            wait = 180 * (attempt + 1)
+            print(f"      ! {name} week to {end}: {e}; waiting {wait}s")
+            time.sleep(wait)
+    return None
+
+
+def fetch_year(station_id, name, year):
+    """All reports for one calendar year (UTC). None if Ogimet kept failing."""
+    today = datetime.now(timezone.utc).date()
+    last = min(date(year, 12, 31), today)
+    ends, d = [], date(year, 1, WEEK)
+    while d < last:
+        ends.append(d)
+        d += timedelta(days=WEEK)
+    ends.append(last)
+    parts = []
+    for end in ends:
+        df = fetch_week(station_id, name, end)
+        time.sleep(random.uniform(*DELAY))
+        if df is None:
+            return None
+        if not df.empty:
+            parts.append(df)
+    if not parts:
+        return pd.DataFrame()
+    df = pd.concat(parts, ignore_index=True)
+    df = df[df["Timestamp_UTC"].dt.year == year]
+    df = df.drop_duplicates(subset=["Timestamp_UTC"]).sort_values("Timestamp_UTC")
+    return df
+
+
+# ---------------------------------------------------------------- outputs
+def write_history_json(name, year, proc):
+    path = os.path.join(DATA, "history", slug(name), f"{year}.json")
+    recs = df_to_records(proc)
+    save_json(path, [recs[k] for k in sorted(recs)], compact=True)
+    return path
+
+
+def _num(v):
+    try:
+        f = float(v)
+        return None if pd.isna(f) else round(f, 1)
+    except (TypeError, ValueError):
+        return None
+
+
+def update_daily_json(name, proc):
+    """IMD-day summary: min, 24 h rain and RH 08:30 from 03 UTC; max and RH 17:30 from 12 UTC."""
+    path = os.path.join(DATA, "daily", slug(name) + ".json")
+    days = {d["d"]: d for d in load_json(path, [])}
+    t = pd.to_datetime(proc["Timestamp_UTC"].str.replace(" UTC", "", regex=False), errors="coerce")
+    df = proc.assign(_t=t).dropna(subset=["_t"])
+    for _, r in df.iterrows():
+        ts = r["_t"]
+        if ts.hour not in (3, 12) or ts.minute:
+            continue
+        key = ts.strftime("%Y-%m-%d")  # 03 and 12 UTC fall on the same IST date
+        rec = days.setdefault(key, {"d": key})
+        if ts.hour == 3:
+            rec["tn"] = _num(r.get("Tmin"))
+            rec["rain"] = _num(r.get("Cumulative_Rain"))
+            rec["rh8"] = _num(r.get("Humidity"))
+        else:
+            rec["tx"] = _num(r.get("Tmax"))
+            rec["rh17"] = _num(r.get("Humidity"))
+    save_json(path, [days[k] for k in sorted(days)], compact=True)
+
+
+class Sheets:
+    def __init__(self):
+        import gspread
+        from oauth2client.service_account import ServiceAccountCredentials
+        scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
+        creds = ServiceAccountCredentials.from_json_keyfile_name(prod.JSON_FILE, scope)
+        self.gspread = gspread
+        self.client = gspread.authorize(creds)
+        self.books = {}
+
+    def book(self, year):
+        if year not in self.books:
+            try:
+                self.books[year] = self.client.open(f"Synops_{year}")
+            except self.gspread.exceptions.SpreadsheetNotFound:
+                self.books[year] = None
+        return self.books[year]
+
+    def write(self, year, name, proc):
+        sh = self.book(year)
+        cols = proc.columns.tolist()
+        rows = proc.sort_values("Timestamp_UTC", ascending=False).fillna("").values.tolist()
+        tab = name[:31]
+        try:
+            ws = sh.worksheet(tab)
+            existing = ws.get_all_values()
+        except self.gspread.exceptions.WorksheetNotFound:
+            ws = sh.add_worksheet(title=tab, rows=str(len(rows) + 50), cols=str(len(cols) + 2))
+            existing = []
+        if existing:
+            # Keep what is already there (e.g. rows from the live job) and add the missing timestamps
+            header = existing[0]
+            have = {r[0] for r in existing[1:] if r}
+            old = [dict(zip(header, r)) for r in existing[1:] if r]
+            new = [dict(zip(cols, r)) for r in rows if r[0] not in have]
+            if not new and len(header) >= len(cols):
+                return 0
+            merged = sorted(old + new, key=lambda d: d.get("Timestamp_UTC", ""), reverse=True)
+            rows_out = [[d.get(c, "") for c in cols] for d in merged]
+        else:
+            rows_out, new = rows, rows
+        need = len(rows_out) + 1
+        if ws.row_count < need or ws.col_count < len(cols):
+            ws.resize(rows=max(ws.row_count, need + 50), cols=max(ws.col_count, len(cols)))
+        ws.update(values=[cols] + rows_out, range_name="A1")
+        return len(new)
+
+
+# ---------------------------------------------------------------- main
+def main():
+    if os.path.exists(MORE_FLAG):
+        os.remove(MORE_FLAG)
+    cov = load_json(COVERAGE, None)
+    if not cov:
+        print("data/station_coverage.json is missing: run the coverage check first.")
+        return 1
+    progress = load_json(PROGRESS, {})
+    this_year = datetime.now(timezone.utc).year
+    years = parse_range(os.environ.get("BACKFILL_YEARS"), 2000, this_year)
+    wanted = os.environ.get("BACKFILL_STATIONS", "all").strip()
+    stations = [(sid, n) for sid, n in prod.STATIONS.items()
+                if wanted in ("", "all") or n in [w.strip() for w in wanted.split(",")]]
+    sheets = Sheets() if WRITE_SHEETS else None
+    missing_books = set()
+
+    # Recent years first, so the most useful history arrives soonest
+    for year in years:
+        if sheets and sheets.book(year) is None:
+            missing_books.add(year)
+            print(f"== {year}: spreadsheet Synops_{year} not found (or not shared); skipping this year")
+            continue
+        for sid, name in stations:
+            st = cov["stations"].get(name)
+            if not st or st.get("first_year") is None:
+                if year == years[0]:
+                    print(f"   {name}: not in the coverage results; skipped")
+                continue
+            if year < st["first_year"]:
+                continue
+            done = progress.get(name, {}).get(str(year))
+            if done and done.get("complete"):
+                continue
+            if out_of_time():
+                print("Time limit reached; progress saved for the next run.")
+                open(MORE_FLAG, "w").close()
+                save_json(PROGRESS, progress)
+                return 0
+            print(f"== {year} {name}")
+            raw = fetch_year(sid, name, year)
+            if raw is None:
+                print(f"   {name} {year}: Ogimet kept failing; will retry next run")
+                open(MORE_FLAG, "w").close()
+                continue
+            entry = {"rows": int(len(raw)), "complete": year < this_year,
+                     "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")}
+            if raw.empty:
+                print(f"   {name} {year}: no reports")
+            else:
+                proc = prod.process_rainfall(raw)
+                write_history_json(name, year, proc)
+                update_daily_json(name, proc)
+                if sheets:
+                    added = sheets.write(year, name, proc)
+                    entry["sheet_rows_added"] = added
+                print(f"   {name} {year}: {len(raw)} reports, "
+                      f"{(raw['Condition'] != '').sum()} with a condition")
+            progress.setdefault(name, {})[str(year)] = entry
+            save_json(PROGRESS, progress)
+
+    save_json(PROGRESS, progress)
+    if missing_books:
+        print("Spreadsheets to create and share: " + ", ".join(f"Synops_{y}" for y in sorted(missing_books)))
+    print("Backfill pass finished.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
