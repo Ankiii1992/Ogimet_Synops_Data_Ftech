@@ -133,25 +133,26 @@ def ask_ogimet(station_id, name, end, ndays=WEEK, hour=21):
 
 
 def year_windows(year):
-    """(start, end) pairs, each start at 00:00 on day 1/8/15/22/29 of a month, end 7 days later.
+    """(start, end) pairs: each month as day 1 -> day 29 (28 days), then day 29 -> month end.
 
-    Ogimet only returns the part of a window that falls in the month where the window
-    STARTS (tested: 7 days before 4 Feb 21:00 gives only 28-31 Jan). Starting every window
-    inside its month, at 00:00, avoids losing the first days of each month.
-    The current month stops at today 00:00 (the live job covers today; Ogimet refuses future ends).
+    Ogimet only returns the part of a window inside the month where it STARTS, and refuses
+    windows longer than about 28 days (tested: 28 days OK, 31 refused). Every window starts at
+    00:00 inside its month. The current month stops at today 00:00 (Ogimet refuses future ends).
     """
     today = datetime.now(timezone.utc).date()
     out = []
     for month in range(1, 13):
-        for d in (1, 8, 15, 22, 29):
-            try:
-                start = date(year, month, d)
-            except ValueError:  # e.g. 29 Feb in a normal year
+        first = date(year, month, 1)
+        nxt = date(year + (month == 12), month % 12 + 1, 1)
+        for start, end in ((first, min(first + timedelta(days=28), nxt)), (first + timedelta(days=28), nxt)):
+            if start >= nxt or start >= today:
                 continue
-            if start >= today:
-                return out
-            end = min(start + timedelta(days=WEEK), today)
+            end = min(end if end > start else start + timedelta(days=1), today)
+            if end <= start:
+                continue
             out.append((start, end))
+        if first >= today:
+            break
     return out
 
 
@@ -235,6 +236,21 @@ def update_daily_json(name, proc):
     save_json(path, [days[k] for k in sorted(days)], compact=True)
 
 
+def with_retry(what, fn):
+    """Retry Google Sheets calls on temporary errors (429, 5xx, network)."""
+    waits = [15, 30, 60, 120, 240]
+    for attempt in range(len(waits) + 1):
+        try:
+            return fn()
+        except Exception as e:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            temporary = code in (429, 500, 502, 503, 504) or code is None
+            if not temporary or attempt == len(waits):
+                raise
+            print(f"      ! Google Sheets {what}: {e}; retrying in {waits[attempt]}s")
+            time.sleep(waits[attempt])
+
+
 class Sheets:
     def __init__(self):
         import gspread
@@ -248,12 +264,15 @@ class Sheets:
     def book(self, year):
         if year not in self.books:
             try:
-                self.books[year] = self.client.open(f"Synops_{year}")
+                self.books[year] = with_retry("open", lambda: self.client.open(f"Synops_{year}"))
             except self.gspread.exceptions.SpreadsheetNotFound:
                 self.books[year] = None
         return self.books[year]
 
     def write(self, year, name, proc):
+        return with_retry(f"write {name} {year}", lambda: self._write(year, name, proc))
+
+    def _write(self, year, name, proc):
         sh = self.book(year)
         cols = proc.columns.tolist()
         rows = proc.sort_values("Timestamp_UTC", ascending=False).fillna("").values.tolist()
@@ -344,7 +363,10 @@ def main():
                 write_history_json(_n, _y, proc_part)
                 update_daily_json(_n, proc_part)
                 if sheets:
-                    sheets.write(_y, _n, proc_part)
+                    try:
+                        sheets.write(_y, _n, proc_part)
+                    except Exception as e:  # the year-end save will write everything again
+                        print(f"   {_n} {_y}: sheet save skipped for now ({e})")
                 print(f"   {_n} {_y}: saved {len(df)} reports so far")
 
             raw = fetch_year(sid, name, year, on_quarter=save_part)
@@ -362,8 +384,12 @@ def main():
                 write_history_json(name, year, proc)
                 update_daily_json(name, proc)
                 if sheets:
-                    added = sheets.write(year, name, proc)
-                    entry["sheet_rows_added"] = added
+                    try:
+                        entry["sheet_rows_added"] = sheets.write(year, name, proc)
+                    except Exception as e:
+                        print(f"   {name} {year}: Google Sheets still failing ({e}); will redo this year next round")
+                        open(MORE_FLAG, "w").close()
+                        continue
                 print(f"   {name} {year}: {len(raw)} reports, "
                       f"{(raw['Condition'] != '').sum()} with a condition")
             progress[name][str(year)] = entry

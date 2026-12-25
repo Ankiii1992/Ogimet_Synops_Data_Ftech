@@ -124,7 +124,8 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        if [ -z "$(ls -A more 2>/dev/null)" ]; then echo "All done for these settings."; exit 0; fi
+        if [ -z "$(ls -A more 2>/dev/null)" ] && [ "${{ needs.backfill.result }}" != "failure" ]; then echo "All done for these settings."; exit 0; fi
+        [ "${{ needs.backfill.result }}" = "failure" ] && echo "Last round stopped with an error; starting the next one to carry on." 
         next=$(( ${{ inputs.round || 1 }} + 1 ))
         if [ "$next" -gt 40 ]; then echo "Stopping after 40 rounds; start it again by hand if needed."; exit 0; fi
         gh api -X POST repos/${{ github.repository }}/actions/workflows/backfill.yaml/dispatches \
