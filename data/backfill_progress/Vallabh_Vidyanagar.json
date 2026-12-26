@@ -1,4 +1,16 @@
 {
+ "2020": {
+  "at": "2026-12-26T12:04Z",
+  "complete": true,
+  "rows": 612,
+  "sheet_rows_added": 123
+ },
+ "2021": {
+  "at": "2026-12-26T08:02Z",
+  "complete": true,
+  "rows": 705,
+  "sheet_rows_added": 119
+ },
  "2022": {
   "at": "2026-12-26T03:53Z",
   "complete": true,
