@@ -231,6 +231,13 @@ def update_google_sheets(all_data_frames):
         else:
             print(f"   -> {tab_name}: No new data to add.")
 
+    # Same rows into the yearly sheet Synops_<year> and the history JSON (fills any missed runs too)
+    try:
+        import yearly_sync
+        yearly_sync.sync(client, sh, all_data_frames)
+    except Exception as e:
+        print(f"   [!] Yearly sync failed: {e}")
+
 def run_sync():
     print(f"\n--- WEATHER SYNC START: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} ---")
     
