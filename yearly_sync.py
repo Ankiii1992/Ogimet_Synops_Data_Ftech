@@ -116,7 +116,7 @@ def write_yearly(client, frames, cols):
             if new.empty:
                 continue
             rows = [[_cell(c, v) for c, v in zip(cols, r)]
-                    for r in new.reindex(columns=cols).sort_values("Timestamp_UTC", ascending=False).fillna("").values.tolist()]
+                    for r in new.reindex(columns=cols).sort_values("Timestamp_UTC", ascending=False).astype(object).where(lambda d: d.notna(), "").values.tolist()]
             # The live rows are newer than everything already in the yearly tab, so they go on top (row 2)
             _retry(f"write {tab} {year}", lambda: ws.insert_rows(rows, row=2))
             print(f"   -> Synops_{year} / {tab}: added {len(rows)} rows")
@@ -171,10 +171,11 @@ def write_daily_live(name, df):
 
 
 # ---------------------------------------------------------------- entry point
-def sync(client, monthly_sheet, fetched):
-    """fetched: {station_name: DataFrame from process_rainfall()}."""
+def sync(client, monthly_sheet, fetched, all_names=()):
+    """fetched: {station_name: DataFrame from process_rainfall()}; all_names: every station,
+    so a station with nothing new this run still gets its monthly rows copied."""
     cols = next(iter(fetched.values())).columns.tolist()
-    names = list(fetched)
+    names = list(dict.fromkeys(list(all_names) + list(fetched)))
     try:
         monthly = monthly_frames(monthly_sheet, names)
     except Exception as e:

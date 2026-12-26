@@ -234,7 +234,7 @@ def update_google_sheets(all_data_frames):
     # Same rows into the yearly sheet Synops_<year> and the history JSON (fills any missed runs too)
     try:
         import yearly_sync
-        yearly_sync.sync(client, sh, all_data_frames)
+        yearly_sync.sync(client, sh, all_data_frames, STATIONS.values())
     except Exception as e:
         print(f"   [!] Yearly sync failed: {e}")
 
