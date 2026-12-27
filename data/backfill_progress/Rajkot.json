@@ -1,4 +1,28 @@
 {
+ "2003": {
+  "at": "2026-12-27T21:22Z",
+  "complete": true,
+  "rows": 2774,
+  "sheet_rows_added": 495
+ },
+ "2004": {
+  "at": "2026-12-27T20:10Z",
+  "complete": true,
+  "rows": 2812,
+  "sheet_rows_added": 483
+ },
+ "2005": {
+  "at": "2026-12-27T18:57Z",
+  "complete": true,
+  "rows": 2811,
+  "sheet_rows_added": 497
+ },
+ "2006": {
+  "at": "2026-12-27T17:45Z",
+  "complete": true,
+  "rows": 2843,
+  "sheet_rows_added": 493
+ },
  "2007": {
   "at": "2026-12-27T16:20Z",
   "complete": true,
