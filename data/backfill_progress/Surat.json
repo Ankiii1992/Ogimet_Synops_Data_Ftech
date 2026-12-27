@@ -1,4 +1,22 @@
 {
+ "2012": {
+  "at": "2026-12-27T10:24Z",
+  "complete": true,
+  "rows": 2904,
+  "sheet_rows_added": 506
+ },
+ "2013": {
+  "at": "2026-12-27T09:11Z",
+  "complete": true,
+  "rows": 2885,
+  "sheet_rows_added": 510
+ },
+ "2014": {
+  "at": "2026-12-27T08:00Z",
+  "complete": true,
+  "rows": 2908,
+  "sheet_rows_added": 510
+ },
  "2015": {
   "at": "2026-12-27T04:28Z",
   "complete": true,
