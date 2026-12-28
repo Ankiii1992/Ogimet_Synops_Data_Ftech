@@ -1,4 +1,22 @@
 {
+ "2000": {
+  "at": "2026-12-28T01:20Z",
+  "complete": true,
+  "rows": 2421,
+  "sheet_rows_added": 447
+ },
+ "2001": {
+  "at": "2026-12-28T00:09Z",
+  "complete": true,
+  "rows": 2721,
+  "sheet_rows_added": 458
+ },
+ "2002": {
+  "at": "2026-12-27T22:59Z",
+  "complete": true,
+  "rows": 2710,
+  "sheet_rows_added": 499
+ },
  "2003": {
   "at": "2026-12-27T21:33Z",
   "complete": true,
