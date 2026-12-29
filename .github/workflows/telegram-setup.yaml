@@ -1,0 +1,35 @@
+name: Telegram setup (run once)
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  send-chat-id:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Find my chat ID and send it to me on Telegram
+      env:
+        TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      shell: python
+      run: |
+        import json, os, sys, urllib.error, urllib.request
+        token = os.environ["TOKEN"].strip()
+        if not token:
+            sys.exit("TELEGRAM_BOT_TOKEN is missing. Check the secret name.")
+        def api(method, data=None):
+            body = json.dumps(data or {}).encode()
+            req = urllib.request.Request(f"https://api.telegram.org/bot{token}/{method}", body, {"Content-Type": "application/json"})
+            try:
+                return json.load(urllib.request.urlopen(req, timeout=30))["result"]
+            except urllib.error.HTTPError as e:
+                sys.exit(f"Telegram refused {method} (error {e.code}). Check the token.")
+        ids = {u["message"]["chat"]["id"] for u in api("getUpdates")
+               if u.get("message", {}).get("chat", {}).get("type") == "private"}
+        if not ids:
+            sys.exit("No message found. Send hello to your bot, then run this again.")
+        if len(ids) > 1:
+            sys.exit("More than one person has messaged this bot, so nothing was sent.")
+        chat = ids.pop()
+        api("sendMessage", {"chat_id": chat, "text": f"Your chat ID is: {chat}"})
+        print("Done. Check your Telegram.")
